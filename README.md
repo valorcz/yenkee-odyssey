@@ -44,7 +44,13 @@ You can also run the script directly with Python 3 (no third-party packages requ
 
 ### 3. WebHID Browser Configurator (Svelte App)
 
-If you prefer a graphical UI with a live 75% SVG keyboard visualizer, per-key RGB painting, saved color layouts (e.g., *Programming*, *Gaming*), and YAML import/export, open [web/dist/index.html](web/dist/index.html) via `http://localhost` (or HTTPS / GitHub Pages) in a Chromium-based browser (Chrome, Edge, Brave, Vivaldi, or Opera):
+Use the hosted configurator directly over HTTPS in any Chromium-based browser (Chrome, Edge, Brave, Vivaldi, or Opera) with no install or build required:
+
+- **Live app (GitHub Pages):** **https://valorcz.github.io/yenkee-odyssey/**
+
+It features a live 75% SVG keyboard visualizer, per-key RGB painting, saved color layouts (e.g., *Programming*, *Gaming*), and YAML import/export. *(Automatically deployed from `web/` on pushes to `main` via [deploy-pages.yml](.github/workflows/deploy-pages.yml); requires **Settings → Pages → Source: GitHub Actions** enabled once on GitHub.)*
+
+To run or rebuild locally from source:
 
 ```bash
 cd web && npm install && npm run build
