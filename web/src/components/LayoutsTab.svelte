@@ -6,6 +6,7 @@
     serializeLayoutYaml,
   } from "../lib/presets.js";
   import KeyboardSvg from "./KeyboardSvg.svelte";
+  import LiveSyncBar from "./ui/LiveSyncBar.svelte";
 
   let {
     connected,
@@ -177,30 +178,22 @@
       {onChangeFinish}
     />
 
-    <section class="card sync-card" aria-label="Layout hardware sync">
-      <div class="sync-row">
-        <label class="switch-row" for="layouts-live-ram">
-          <input
-            id="layouts-live-ram"
-            type="checkbox"
-            role="switch"
-            class="switch-input"
-            checked={liveRamPreview}
-            disabled={!connected}
-            onchange={(e) => onToggleLiveRam(e.currentTarget.checked)}
-          />
-          Live Preview (RAM · zero flash wear)
-        </label>
-        <span class="hint">Flash writes: <code>{flashWriteCount}</code></span>
-      </div>
-
-      <div class="actions">
+    <LiveSyncBar
+      id="layouts-live-ram"
+      {connected}
+      {liveRamPreview}
+      {onToggleLiveRam}
+      profile={formState.profile}
+      {flashWriteCount}
+      statusText={liveRamPreview ? "Live RAM" : ""}
+      statusKind="ok"
+    >
+      {#snippet actions()}
         <button type="button" class="primary" disabled={!connected || busy} onclick={onApplyToFlash}>
           Save Active Layout to Keyboard (Flash)
         </button>
-        <span class="hint">Profile {formState.profile}</span>
-      </div>
-    </section>
+      {/snippet}
+    </LiveSyncBar>
 
     <form class="card save-card" onsubmit={handleSaveSubmit} aria-label="Save current layout">
       <h2 class="card-heading">Save Current Layout</h2>
@@ -340,7 +333,6 @@
 </div>
 
 <style>
-  .sync-card,
   .save-card {
     margin-block-end: 0;
     padding: 0.85rem 1rem;
@@ -350,15 +342,6 @@
     margin: 0 0 0.6rem;
     font-size: 0.96rem;
     font-weight: 600;
-  }
-
-  .sync-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-block-end: 0.6rem;
   }
 
   .save-fields {

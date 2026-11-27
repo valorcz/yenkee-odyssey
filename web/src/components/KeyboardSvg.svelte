@@ -3,6 +3,7 @@
   import { KEYMAP, KNOB } from "../lib/keymap.js";
   import { computeKeyLed } from "../lib/preview.js";
   import { hexToRgb } from "../lib/protocol.js";
+  import SegmentedControl from "./ui/SegmentedControl.svelte";
 
   let {
     mode,
@@ -144,28 +145,16 @@
           Per-Key Editor →
         </button>
       {/if}
-      <div class="segmented" role="radiogroup" aria-label="Keyboard shell finish">
-        <label class="seg-option">
-          <input
-            type="radio"
-            name={interactive ? "kbd_finish_perkey" : "kbd_finish"}
-            value="white"
-            checked={isWhite}
-            onchange={() => onChangeFinish?.("white")}
-          />
-          White
-        </label>
-        <label class="seg-option">
-          <input
-            type="radio"
-            name={interactive ? "kbd_finish_perkey" : "kbd_finish"}
-            value="black"
-            checked={!isWhite}
-            onchange={() => onChangeFinish?.("black")}
-          />
-          Black
-        </label>
-      </div>
+      <SegmentedControl
+        name={interactive ? "kbd_finish_perkey" : "kbd_finish"}
+        ariaLabel="Keyboard shell finish"
+        options={[
+          { value: "white", label: "White" },
+          { value: "black", label: "Black" },
+        ]}
+        value={isWhite ? "white" : "black"}
+        onchange={(v) => onChangeFinish?.(v)}
+      />
     </div>
   </div>
 

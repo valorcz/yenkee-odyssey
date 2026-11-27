@@ -1,6 +1,10 @@
 <script>
   import { MODES } from "../lib/protocol.js";
   import KeyboardSvg from "./KeyboardSvg.svelte";
+  import ColorPicker from "./ui/ColorPicker.svelte";
+  import LiveSyncBar from "./ui/LiveSyncBar.svelte";
+  import RangeSlider from "./ui/RangeSlider.svelte";
+  import SegmentedControl from "./ui/SegmentedControl.svelte";
 
   let {
     connected,
@@ -23,14 +27,16 @@
     onOpenPerKey,
   } = $props();
 
-  const SWATCHES = [
-    { hex: "#FF7200", label: "Odyssey Orange" },
-    { hex: "#FFFFFF", label: "White" },
-    { hex: "#0088FF", label: "Blue" },
-    { hex: "#FF2020", label: "Red" },
-    { hex: "#00E060", label: "Green" },
-    { hex: "#8000FF", label: "Purple" },
+  const PROFILE_OPTIONS = [
+    { value: 0, label: "Profile 0 (Default)" },
+    { value: 1, label: "Profile 1" },
+    { value: 2, label: "Profile 2" },
   ];
+
+  const POLLING_OPTIONS = [125, 250, 500, 1000].map((hz) => ({
+    value: hz,
+    label: `${hz} Hz`,
+  }));
 
   const modeNum = $derived(Number(formState.mode));
   const showColor = $derived(modeNum !== 20 && modeNum !== 4 && modeNum !== 19);
@@ -40,43 +46,19 @@
   );
   const showSubmode = $derived(modeNum === 17);
 
-  function handlePickerInput(e) {
-    formState.colorHex = e.target.value.toUpperCase();
-    formState.rainbow = false;
-  }
-
-  function handleHexInput(e) {
-    e.target.setCustomValidity("");
-    const val = e.target.value.trim();
-    if (/^#?[0-9a-fA-F]{6}$/.test(val)) {
-      formState.colorHex = val.startsWith("#") ? val.toUpperCase() : `#${val.toUpperCase()}`;
-      formState.rainbow = false;
-    }
-  }
-
-  function handleHexBlur(e) {
-    const val = e.target.value.trim();
-    if (!/^#?[0-9a-fA-F]{6}$/.test(val)) {
-      e.target.setCustomValidity("Enter a 6-digit hex color like #FF7200.");
-    } else {
-      e.target.setCustomValidity("");
-      formState.colorHex = val.startsWith("#") ? val.toUpperCase() : `#${val.toUpperCase()}`;
-    }
-  }
-
-  function pickSwatch(hex) {
-    formState.colorHex = hex;
-    formState.rainbow = false;
-  }
-
   function handleSubmit(e) {
     e.preventDefault();
-    const hexEl = e.currentTarget.querySelector("#color-hex");
-    if (hexEl && !/^#?[0-9a-fA-F]{6}$/.test(formState.colorHex.trim())) {
-      hexEl.setCustomValidity("Enter a 6-digit hex color like #FF7200.");
-      hexEl.reportValidity();
-      hexEl.focus();
-      return;
+    if (showColor) {
+      const hexEl = e.currentTarget.querySelector("#preset-color-hex");
+      const trimmed = formState.colorHex.trim();
+      if (!/^#?[0-9a-fA-F]{6}$/.test(trimmed)) {
+        hexEl?.setCustomValidity("Enter a 6-digit hex color like #FF7200.");
+        hexEl?.reportValidity();
+        hexEl?.focus();
+        return;
+      }
+      hexEl?.setCustomValidity("");
+      formState.colorHex = (trimmed.startsWith("#") ? trimmed : `#${trimmed}`).toUpperCase();
     }
     onApply();
   }
@@ -101,28 +83,17 @@
         {onOpenPerKey}
       />
 
-      <section class="card action-card" aria-label="Live sync and commit actions">
-        <div class="actions-header">
-          <label class="switch-row" for="live-ram-check">
-            <input
-              id="live-ram-check"
-              type="checkbox"
-              role="switch"
-              class="switch-input"
-              checked={liveRamPreview}
-              disabled={!connected}
-              onchange={(e) => onToggleLiveRam(e.currentTarget.checked)}
-            />
-            Live Preview (RAM · zero flash wear)
-          </label>
-          {#if isDirty}
-            <span class="dirty-pill">Unsaved changes</span>
-          {:else if connected}
-            <span class="hint">In sync with saved</span>
-          {/if}
-        </div>
-
-        <div class="actions">
+      <LiveSyncBar
+        id="config-live-ram"
+        {connected}
+        {liveRamPreview}
+        {onToggleLiveRam}
+        profile={formState.profile}
+        {flashWriteCount}
+        statusText={isDirty ? "Unsaved changes" : (connected ? "In sync" : "")}
+        statusKind={isDirty ? "warn" : "ok"}
+      >
+        {#snippet actions()}
           <button type="submit" class="primary" disabled={!connected || busy}>
             Save to Keyboard
           </button>
@@ -140,28 +111,21 @@
           >
             Revert to Initial
           </button>
-        </div>
-      </section>
+        {/snippet}
+      </LiveSyncBar>
     </div>
 
     <div class="studio-controls">
       <fieldset>
         <legend>Profile</legend>
         <div class="field">
-          <div class="segmented" role="radiogroup" aria-label="Profile slot">
-            {#each [0, 1, 2] as p}
-              <label class="seg-option">
-                <input
-                  type="radio"
-                  name="profile"
-                  value={p}
-                  checked={formState.profile === p}
-                  onchange={() => onProfileChange(p)}
-                />
-                Profile {p}{p === 0 ? " (Default)" : ""}
-              </label>
-            {/each}
-          </div>
+          <SegmentedControl
+            name="profile"
+            ariaLabel="Profile slot"
+            options={PROFILE_OPTIONS}
+            value={formState.profile}
+            onchange={onProfileChange}
+          />
         </div>
       </fieldset>
 
@@ -186,44 +150,13 @@
         </div>
 
         {#if showColor}
-          <div class="field">
-            <label for="color-picker">Color</label>
-            <div class="color-row">
-              <input
-                id="color-picker"
-                type="color"
-                value={/^#[0-9a-fA-F]{6}$/.test(formState.colorHex) ? formState.colorHex : "#FF7200"}
-                oninput={handlePickerInput}
-                aria-label="Pick RGB color"
-              />
-              <input
-                id="color-hex"
-                name="color_hex"
-                type="text"
-                class="hex-input"
-                bind:value={formState.colorHex}
-                oninput={handleHexInput}
-                onblur={handleHexBlur}
-                pattern="^#?[0-9a-fA-F]{6}$"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-                required
-              />
-              <div class="swatches" aria-label="Preset colors">
-                {#each SWATCHES as s}
-                  <button
-                    type="button"
-                    class="swatch"
-                    style={`background:${s.hex}`}
-                    title={`${s.label} ${s.hex}`}
-                    aria-label={s.label}
-                    onclick={() => pickSwatch(s.hex)}
-                  ></button>
-                {/each}
-              </div>
-            </div>
-          </div>
+          <ColorPicker
+            idPrefix="preset-color"
+            label="Color"
+            bind:value={formState.colorHex}
+            required={true}
+            onPick={() => { formState.rainbow = false; }}
+          />
 
           <div class="field">
             <label class="checkbox-row" for="rainbow-check">
@@ -234,39 +167,25 @@
         {/if}
 
         {#if showBrightness}
-          <div class="field">
-            <div class="field-header">
-              <label for="brightness-range">Brightness</label>
-              <output for="brightness-range">{formState.brightness} / 5</output>
-            </div>
-            <input
-              id="brightness-range"
-              name="brightness"
-              type="range"
-              min="0"
-              max="5"
-              step="1"
-              bind:value={formState.brightness}
-            />
-          </div>
+          <RangeSlider
+            id="brightness-range"
+            name="brightness"
+            label="Brightness"
+            min={0}
+            max={5}
+            bind:value={formState.brightness}
+          />
         {/if}
 
         {#if showSpeed}
-          <div class="field">
-            <div class="field-header">
-              <label for="speed-range">Animation Speed</label>
-              <output for="speed-range">{formState.speed} / 4</output>
-            </div>
-            <input
-              id="speed-range"
-              name="speed"
-              type="range"
-              min="0"
-              max="4"
-              step="1"
-              bind:value={formState.speed}
-            />
-          </div>
+          <RangeSlider
+            id="speed-range"
+            name="speed"
+            label="Animation Speed"
+            min={0}
+            max={4}
+            bind:value={formState.speed}
+          />
         {/if}
 
         {#if showSubmode}
@@ -288,19 +207,13 @@
 
         <div class="field">
           <span class="field-label">USB Report Rate</span>
-          <div class="segmented" role="radiogroup" aria-label="USB Report Rate">
-            {#each [125, 250, 500, 1000] as hz}
-              <label class="seg-option">
-                <input
-                  type="radio"
-                  name="polling_rate"
-                  value={hz}
-                  bind:group={formState.pollingRate}
-                />
-                {hz} Hz
-              </label>
-            {/each}
-          </div>
+          <SegmentedControl
+            name="polling_rate"
+            ariaLabel="USB Report Rate"
+            options={POLLING_OPTIONS}
+            value={formState.pollingRate}
+            onchange={(hz) => { formState.pollingRate = hz; }}
+          />
         </div>
 
         <div class="inline-checks">
@@ -358,8 +271,7 @@
             Auto-apply preset changes (650 ms debounce)
           </label>
           <p class="hint">
-            Writes firmware changes automatically after you pause. Session flash writes:
-            <code>{flashWriteCount}</code>.
+            Writes firmware changes automatically after you pause.
           </p>
         </div>
 
@@ -377,20 +289,6 @@
 </form>
 
 <style>
-  .action-card {
-    margin-block-end: 0;
-    padding: 0.85rem 1rem;
-  }
-
-  .actions-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-block-end: 0.65rem;
-  }
-
   .inline-callout {
     display: flex;
     flex-wrap: wrap;
@@ -404,43 +302,6 @@
     min-height: 32px;
     padding: 0.2rem 0.6rem;
     font-size: 0.82rem;
-  }
-
-  .color-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  input[type="color"] {
-    width: 44px;
-    min-height: 38px;
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-alt);
-    cursor: pointer;
-  }
-
-  .hex-input {
-    width: 7.6rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    text-transform: uppercase;
-  }
-
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.32rem;
-  }
-
-  .swatch {
-    min-width: 30px;
-    min-height: 30px;
-    padding: 0;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
   }
 
   .inline-checks {
@@ -464,15 +325,5 @@
 
   .adv-details {
     margin-block-end: 0;
-  }
-
-  .dirty-pill {
-    padding: 0.12rem 0.52rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-border);
-    color: var(--warn-text);
   }
 </style>

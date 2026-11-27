@@ -2,6 +2,10 @@
   import { KEYMAP, KEY_GROUPS } from "../lib/keymap.js";
   import { hexToRgb } from "../lib/protocol.js";
   import KeyboardSvg from "./KeyboardSvg.svelte";
+  import ColorPicker from "./ui/ColorPicker.svelte";
+  import LiveSyncBar from "./ui/LiveSyncBar.svelte";
+  import RangeSlider from "./ui/RangeSlider.svelte";
+  import SegmentedControl from "./ui/SegmentedControl.svelte";
 
   let {
     connected,
@@ -20,13 +24,9 @@
 
   let paintTool = $state("paint");
 
-  const SWATCHES = [
-    { hex: "#FF7200", label: "Odyssey Orange" },
-    { hex: "#FFFFFF", label: "White" },
-    { hex: "#0088FF", label: "Blue" },
-    { hex: "#FF2020", label: "Red" },
-    { hex: "#00E060", label: "Green" },
-    { hex: "#8000FF", label: "Purple" },
+  const TOOL_OPTIONS = [
+    { value: "paint", label: "Paint Color" },
+    { value: "off", label: "Turn Off Key" },
   ];
 
   function parseBrushRgb() {
@@ -54,35 +54,6 @@
       customRgb = next;
     }
   }
-
-  function handlePickerInput(e) {
-    brushHex = e.target.value.toUpperCase();
-    paintTool = "paint";
-  }
-
-  function handleHexInput(e) {
-    e.target.setCustomValidity("");
-    const val = e.target.value.trim();
-    if (/^#?[0-9a-fA-F]{6}$/.test(val)) {
-      brushHex = val.startsWith("#") ? val.toUpperCase() : `#${val.toUpperCase()}`;
-      paintTool = "paint";
-    }
-  }
-
-  function handleHexBlur(e) {
-    const val = e.target.value.trim();
-    if (!/^#?[0-9a-fA-F]{6}$/.test(val)) {
-      e.target.setCustomValidity("Enter a 6-digit hex color like #FF7200.");
-    } else {
-      e.target.setCustomValidity("");
-      brushHex = val.startsWith("#") ? val.toUpperCase() : `#${val.toUpperCase()}`;
-    }
-  }
-
-  function pickSwatch(hex) {
-    brushHex = hex;
-    paintTool = "paint";
-  }
 </script>
 
 <div class="studio-grid">
@@ -105,32 +76,23 @@
       onUpdateCustomRgb={(next) => (onUpdateCustomRgb ? onUpdateCustomRgb(next) : (customRgb = next))}
     />
 
-    <section class="card sync-card" aria-label="Per-key live preview and save">
-      <div class="sync-row">
-        <label class="switch-row" for="perkey-live-ram">
-          <input
-            id="perkey-live-ram"
-            type="checkbox"
-            role="switch"
-            class="switch-input"
-            checked={liveRamPreview}
-            disabled={!connected}
-            onchange={(e) => onToggleLiveRam(e.currentTarget.checked)}
-          />
-          Live Preview (RAM)
-        </label>
-        <span class="hint">Zero flash wear · session writes: <code>{flashWriteCount}</code></span>
-      </div>
-
-      <div class="actions">
+    <LiveSyncBar
+      id="perkey-live-ram"
+      {connected}
+      {liveRamPreview}
+      {onToggleLiveRam}
+      profile={formState.profile}
+      {flashWriteCount}
+      statusText={liveRamPreview ? "Live RAM" : ""}
+      statusKind="ok"
+      hint={`Writes your painted key map to Profile ${formState.profile} and sets mode to Custom (19). Zero flash wear while Live Preview is active.`}
+    >
+      {#snippet actions()}
         <button type="button" class="primary" disabled={!connected || busy} onclick={onSaveCustom}>
           Save Custom (Flash)
         </button>
-        <span class="hint">
-          Writes your painted key map to Profile {formState.profile} and sets mode to Custom (19).
-        </span>
-      </div>
-    </section>
+      {/snippet}
+    </LiveSyncBar>
   </div>
 
   <div class="studio-controls">
@@ -138,56 +100,22 @@
       <legend>Brush Tool</legend>
 
       <div class="field">
-        <div class="segmented" role="radiogroup" aria-label="Key brush mode">
-          <label class="seg-option">
-            <input type="radio" name="paint_tool" value="paint" bind:group={paintTool} />
-            Paint Color
-          </label>
-          <label class="seg-option">
-            <input type="radio" name="paint_tool" value="off" bind:group={paintTool} />
-            Turn Off Key
-          </label>
-        </div>
+        <SegmentedControl
+          name="paint_tool"
+          ariaLabel="Key brush mode"
+          options={TOOL_OPTIONS}
+          value={paintTool}
+          onchange={(v) => { paintTool = v; }}
+        />
         <p class="hint">Click or drag keys on the keyboard. Hold <strong>Shift</strong> anytime to turn a key off.</p>
       </div>
 
-      <div class="field">
-        <label for="brush-picker">Brush Color</label>
-        <div class="color-row">
-          <input
-            id="brush-picker"
-            type="color"
-            value={/^#[0-9a-fA-F]{6}$/.test(brushHex) ? brushHex : "#FF7200"}
-            oninput={handlePickerInput}
-            aria-label="Pick per-key brush color"
-          />
-          <input
-            id="brush-hex"
-            type="text"
-            class="hex-input"
-            bind:value={brushHex}
-            oninput={handleHexInput}
-            onblur={handleHexBlur}
-            pattern="^#?[0-9a-fA-F]{6}$"
-            autocorrect="off"
-            autocapitalize="none"
-            spellcheck="false"
-            aria-label="Brush hex color"
-          />
-          <div class="swatches" aria-label="Preset brush colors">
-            {#each SWATCHES as s}
-              <button
-                type="button"
-                class="swatch"
-                style={`background:${s.hex}`}
-                title={`${s.label} ${s.hex}`}
-                aria-label={s.label}
-                onclick={() => pickSwatch(s.hex)}
-              ></button>
-            {/each}
-          </div>
-        </div>
-      </div>
+      <ColorPicker
+        idPrefix="brush-color"
+        label="Brush Color"
+        bind:value={brushHex}
+        onPick={() => { paintTool = "paint"; }}
+      />
     </fieldset>
 
     <fieldset>
@@ -222,76 +150,18 @@
 
     <fieldset>
       <legend>Per-Key Brightness</legend>
-      <div class="field">
-        <div class="field-header">
-          <label for="perkey-brightness">Brightness</label>
-          <output for="perkey-brightness">{formState.brightness} / 5</output>
-        </div>
-        <input
-          id="perkey-brightness"
-          type="range"
-          min="0"
-          max="5"
-          step="1"
-          bind:value={formState.brightness}
-        />
-      </div>
+      <RangeSlider
+        id="perkey-brightness"
+        label="Brightness"
+        min={0}
+        max={5}
+        bind:value={formState.brightness}
+      />
     </fieldset>
   </div>
 </div>
 
 <style>
-  .sync-card {
-    margin-block-end: 0;
-    padding: 0.85rem 1rem;
-  }
-
-  .sync-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-block-end: 0.65rem;
-  }
-
-  .color-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.55rem;
-  }
-
-  input[type="color"] {
-    width: 44px;
-    min-height: 38px;
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-alt);
-    cursor: pointer;
-  }
-
-  .hex-input {
-    width: 7.6rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    text-transform: uppercase;
-  }
-
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .swatch {
-    min-width: 30px;
-    min-height: 30px;
-    padding: 0;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-  }
-
   .region-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
