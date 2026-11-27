@@ -56,7 +56,7 @@
   }
 </script>
 
-<div class="studio-grid">
+<div class="studio-grid studio-wide">
   <div class="studio-preview">
     <KeyboardSvg
       mode={19}

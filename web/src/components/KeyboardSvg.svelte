@@ -5,6 +5,8 @@
   import { hexToRgb } from "../lib/protocol.js";
   import SegmentedControl from "./ui/SegmentedControl.svelte";
 
+  const svgUid = $props.id();
+
   let {
     mode,
     colorHex,
@@ -34,8 +36,11 @@
   const INSET_TOP = 4.5;
   const INSET_BOTTOM = 10;
 
+  const KEY_BY_LED = new Map(KEYMAP.map((k) => [k.led, k]));
+
   let tSec = $state(0);
   let painting = $state(false);
+  let lastPaintedLed = null;
   let hoveredKey = $state(null);
 
   const isStaticMode = $derived(
@@ -58,11 +63,16 @@
 
     const stopPaint = () => {
       painting = false;
+      lastPaintedLed = null;
     };
     window.addEventListener("pointerup", stopPaint);
+    window.addEventListener("pointercancel", stopPaint);
+    window.addEventListener("blur", stopPaint);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("pointerup", stopPaint);
+      window.removeEventListener("pointercancel", stopPaint);
+      window.removeEventListener("blur", stopPaint);
     };
   });
 
@@ -91,15 +101,35 @@
 
   function handleKeyPointerDown(event, key) {
     if (!interactive) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
     painting = true;
+    lastPaintedLed = key.led;
     paintLeds([key.led], getBrushRgb(event.shiftKey));
   }
 
   function handleKeyPointerEnter(event, key) {
     hoveredKey = key;
-    if (interactive && painting) {
+    if (interactive && painting && lastPaintedLed !== key.led) {
+      lastPaintedLed = key.led;
       paintLeds([key.led], getBrushRgb(event.shiftKey));
+    }
+  }
+
+  function handleSvgPointerMove(event) {
+    if (!interactive || !painting) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest?.("[data-led]");
+    if (!target) return;
+    const led = Number(target.getAttribute("data-led"));
+    if (!Number.isInteger(led)) return;
+    const key = KEY_BY_LED.get(led);
+    if (key) {
+      hoveredKey = key;
+    }
+    if (led !== lastPaintedLed) {
+      lastPaintedLed = led;
+      paintLeds([led], getBrushRgb(event.shiftKey));
     }
   }
 
@@ -128,15 +158,6 @@
       {#if liveRamPreview}
         <span class="ram-pill">Live RAM active</span>
       {/if}
-      <span class="kbd-hover" aria-live="polite">
-        {#if hoveredKey}
-          <code>{hoveredKey.label}</code> · LED #{hoveredKey.led}
-        {:else if interactive}
-          Click or drag keys to {paintTool === "off" ? "turn off" : "paint"} (Shift turns off)
-        {:else}
-          Hover any key for LED index
-        {/if}
-      </span>
     </div>
 
     <div class="kbd-controls">
@@ -158,43 +179,54 @@
     </div>
   </div>
 
+  <div class="kbd-hint-bar" aria-live="polite">
+    {#if hoveredKey}
+      <code>{hoveredKey.label}</code> · LED #{hoveredKey.led}
+    {:else if interactive}
+      Click or drag keys to {paintTool === "off" ? "turn off" : "paint"} (Shift turns off)
+    {:else}
+      Hover any key for LED index
+    {/if}
+  </div>
+
   <svg
     class="kbd-svg"
     viewBox="0 0 900 385"
     role="group"
     aria-label="Yenkee Odyssey 75% keyboard RGB visualizer"
+    onpointermove={interactive ? handleSvgPointerMove : undefined}
   >
     <defs>
-      <filter id="led-glow" x="-25%" y="-25%" width="150%" height="150%">
+      <filter id={`${svgUid}-led-glow`} x="-25%" y="-25%" width="150%" height="150%">
         <feGaussianBlur stdDeviation="5.2" />
       </filter>
 
-      <linearGradient id="chassis-white" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-chassis-white`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#f2f4f8" />
         <stop offset="100%" stop-color="#dfe4ec" />
       </linearGradient>
 
-      <linearGradient id="chassis-black" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-chassis-black`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#252a34" />
         <stop offset="100%" stop-color="#15181f" />
       </linearGradient>
 
-      <linearGradient id="skirt-white" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-skirt-white`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#e7ebf2" />
         <stop offset="100%" stop-color="#cbd3df" />
       </linearGradient>
 
-      <linearGradient id="skirt-black" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-skirt-black`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#2a303c" />
         <stop offset="100%" stop-color="#13161d" />
       </linearGradient>
 
-      <linearGradient id="keycap-white" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-keycap-white`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#ffffff" />
         <stop offset="100%" stop-color="#eef2f7" />
       </linearGradient>
 
-      <linearGradient id="keycap-black" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${svgUid}-keycap-black`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#303643" />
         <stop offset="100%" stop-color="#1f232c" />
       </linearGradient>
@@ -207,7 +239,7 @@
       width="888"
       height="373"
       rx="16"
-      fill={isWhite ? "url(#chassis-white)" : "url(#chassis-black)"}
+      fill={`url(#${svgUid}-${isWhite ? "chassis-white" : "chassis-black"})`}
       stroke={isWhite ? "#c4cbd6" : "#3a4250"}
       stroke-width="1.5"
     />
@@ -249,7 +281,7 @@
     </g>
 
     <!-- Under-key SMD LED Glow Layer (bleeds cleanly through key channels) -->
-    <g filter="url(#led-glow)" pointer-events="none">
+    <g filter={`url(#${svgUid}-led-glow)`} pointer-events="none">
       {#each KEYMAP as key (key.led)}
         {@const led = keyLed(key)}
         {@const px = PAD_X + key.x * UNIT + GAP / 2}
@@ -270,7 +302,17 @@
       {/each}
     </g>
 
-    {#snippet keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke)}
+    {#snippet keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke, isHovered)}
+      <!-- Full-cell hit target (covers key + half-gap margin with no dead zones) -->
+      <rect
+        x={px - GAP / 2}
+        y={py - GAP / 2}
+        width={key.w * UNIT}
+        height={key.h * UNIT}
+        fill="transparent"
+        pointer-events="all"
+      />
+
       <!-- Wide molded outer skirt -->
       <rect
         x={px}
@@ -278,10 +320,11 @@
         width={pw}
         height={ph}
         rx="6.5"
-        fill={isWhite ? "url(#skirt-white)" : "url(#skirt-black)"}
-        stroke={led.intensity > 0 ? rgbCss : (isWhite ? "#b7c0ce" : "#2f3542")}
-        stroke-opacity={led.intensity > 0 ? 0.48 + 0.45 * led.intensity : 1}
-        stroke-width="1"
+        fill={`url(#${svgUid}-${isWhite ? "skirt-white" : "skirt-black"})`}
+        stroke={isHovered ? "var(--focus)" : (led.intensity > 0 ? rgbCss : (isWhite ? "#b7c0ce" : "#2f3542"))}
+        stroke-opacity={isHovered ? 1 : (led.intensity > 0 ? 0.48 + 0.45 * led.intensity : 1)}
+        stroke-width={isHovered ? 2 : 1}
+        pointer-events="none"
       />
 
       <!-- Taper bevel lines from wide base to narrower top dish -->
@@ -297,7 +340,7 @@
         width={dishW}
         height={dishH}
         rx="4.5"
-        fill={isWhite ? "url(#keycap-white)" : "url(#keycap-black)"}
+        fill={`url(#${svgUid}-${isWhite ? "keycap-white" : "keycap-black"})`}
         stroke={isWhite ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.08)"}
         stroke-width="0.8"
         pointer-events="none"
@@ -347,9 +390,11 @@
       {@const dishH = ph - INSET_TOP - INSET_BOTTOM}
       {@const rgbCss = `rgb(${led.r}, ${led.g}, ${led.b})`}
       {@const bevelStroke = isWhite ? "rgba(100,116,139,0.22)" : "rgba(255,255,255,0.09)"}
+      {@const isHovered = interactive && hoveredKey?.led === key.led}
       {#if interactive}
         <g
           class="key-group interactive"
+          data-led={key.led}
           role="button"
           tabindex="0"
           aria-label={`${key.label} (LED ${key.led})`}
@@ -358,7 +403,7 @@
           onpointerleave={() => { hoveredKey = null; }}
           onkeydown={(e) => handleKeyDown(e, key)}
         >
-          {@render keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke)}
+          {@render keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke, isHovered)}
         </g>
       {:else}
         <g
@@ -367,13 +412,13 @@
           onpointerenter={(e) => handleKeyPointerEnter(e, key)}
           onpointerleave={() => { hoveredKey = null; }}
         >
-          {@render keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke)}
+          {@render keycapVisual(key, led, px, py, pw, ph, dishX, dishY, dishW, dishH, rgbCss, bevelStroke, false)}
         </g>
       {/if}
     {/each}
 
     <!-- Rotary Volume Knob (LED 14 = press) -->
-    <g>
+    <g pointer-events="none">
       <circle
         cx={PAD_X + KNOB.cx * UNIT}
         cy={PAD_TOP + KNOB.cy * UNIT}
@@ -418,7 +463,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 0.6rem;
-    margin-block-end: 0.55rem;
+    margin-block-end: 0.25rem;
   }
 
   .kbd-meta {
@@ -440,9 +485,15 @@
     font-size: 0.92rem;
   }
 
-  .kbd-hover {
+  .kbd-hint-bar {
+    min-height: 1.45rem;
+    line-height: 1.45rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 0.82rem;
     color: var(--text-muted);
+    margin-block-end: 0.45rem;
   }
 
   .ram-pill {
@@ -474,6 +525,7 @@
     height: auto;
     display: block;
     touch-action: none;
+    user-select: none;
   }
 
   .dot-label {

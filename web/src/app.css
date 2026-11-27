@@ -105,6 +105,10 @@ code {
     gap: 1rem;
   }
 
+  .studio-grid.studio-wide {
+    grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.8fr);
+  }
+
   .studio-preview {
     position: sticky;
     top: 0.75rem;
