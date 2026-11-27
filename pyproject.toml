@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yenkee-odyssey-rgb"
+version = "0.1.0"
+description = "Linux hidraw RGB lighting controller for the Yenkee Odyssey (YKB 31, 320f:5055) keyboard"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+odyssey-rgb = "odyssey_rgb:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["odyssey_rgb.py"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/odyssey_rgb.py",
+    "/pyproject.toml",
+    "/README.md",
+    "/docs/protocol.md",
+]

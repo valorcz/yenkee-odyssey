@@ -1,0 +1,20 @@
+# Proprietary OEM vendor archives & binaries (not part of open-source repo)
+originals/
+
+# Python build / cache / virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+
+# WebHID / Vite build & dependencies
+web/node_modules/
+web/dist/
+web/.vite/
+
+# OS / editor scratch files
+.DS_Store
+*.swp
+*.tmp
